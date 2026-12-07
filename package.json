@@ -2,7 +2,7 @@
   "name": "redirector",
   "description": "A simple browser extension to add user-defined URL redirections.",
   "private": true,
-  "version": "0.0.1",
+  "version": "0.0.2",
   "type": "module",
   "scripts": {
     "dev": "wxt",
