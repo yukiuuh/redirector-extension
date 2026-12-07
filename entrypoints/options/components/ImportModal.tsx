@@ -1,60 +1,55 @@
-import { getRedirectSettingFromCSV, RedirectSetting } from "@/src/RedirectSetting"
-import FileLoader from "./FileLoader"
-import { Modal } from "./Modal"
-import { Datagrid } from "./Datagrid"
-import { parseCSV } from "@/src/utils"
-import { ControlStatus } from "@cds/core/forms"
+import { useEffect, useRef, useState } from 'react'
+import { type RedirectSetting, validateRedirectSettings } from '@/src/RedirectSetting'
+import { readRedirectCsv } from '@/src/redirectCsv'
+import FileLoader from './FileLoader'
+import { Modal } from './Modal'
+import { Datagrid } from './Datagrid'
 
 type Props = {
-    visible: boolean
-    onCloseChange: (e: Event) => void
-    onActionOk?: (redirectSettings: RedirectSetting[]) => void
-    onChangeFiles?: (f: File[]) => void
+    onCloseChange: (event: Event) => void
+    onActionOk: (settings: RedirectSetting[]) => void
+    saving: boolean
+    error?: string
 }
 
-export const ImportModal: React.FC<Props> = (props) => {
-    const { visible, onCloseChange, onActionOk, onChangeFiles } = props
-    const [importPreviewData, setImportPreviewData] = useState<RedirectSetting[]>([])
-    const [fileStatus, setFileStatus] = useState<ControlStatus>("neutral")
+export function ImportModal({ onCloseChange, onActionOk, saving, error }: Props) {
+    const [preview, setPreview] = useState<RedirectSetting[]>([])
+    const [loading, setLoading] = useState(false)
+    const [loadError, setLoadError] = useState<string>()
+    const selection = useRef(0)
 
-    return visible ? (<Modal size="xl" title="Import" onCloseChange={
-        onCloseChange
-    }
-        onActionOk={
-            importPreviewData.length > 0 ?
-                () => {
-                    onActionOk && onActionOk(importPreviewData)
-                    setImportPreviewData([])
-                    setFileStatus("neutral")
-                } : undefined
+    useEffect(() => () => { selection.current++ }, [])
+
+    async function load([file]: File[]) {
+        const current = ++selection.current
+        const isCurrent = () => selection.current === current
+        setPreview([])
+        setLoadError(undefined)
+        setLoading(Boolean(file))
+        if (!file) return
+
+        try {
+            const settings = await readRedirectCsv(file)
+            if (!settings.length) throw new Error('No redirect rules found.')
+            await validateRedirectSettings(settings, isCurrent)
+            if (isCurrent()) setPreview(settings)
+        } catch (error) {
+            if (isCurrent()) setLoadError(error instanceof Error ? error.message : 'Could not read the CSV.')
+        } finally {
+            if (isCurrent()) setLoading(false)
         }
-    >
-        <div cds-layout="vertical gap:md">
-            <FileLoader status={fileStatus} onChangeFiles={
-                (f) => {
-                    onChangeFiles && onChangeFiles(f)
-                    console.debug("file opened", f)
-                    setFileStatus("neutral")
-                    if (f.length == 0) {
-                        // canceled
-                        setImportPreviewData([])
-                    }
-                    f.map((file) => {
-                        parseCSV(file).then(r => {
-                            console.debug("file parsed", r)
-                            setImportPreviewData(getRedirectSettingFromCSV(r.data))
-                            setFileStatus("success")
-                        }).catch(
-                            (e) => {
-                                console.error("failed to parse file", e)
-                                setFileStatus("error")
-                            }
-                        )
-                    })
-                }
-            }
-            />
-            <Datagrid data={importPreviewData} />
-        </div>
-    </Modal>) : <></>
-} 
+    }
+
+    return (
+        <Modal size="xl" title="Import" onCloseChange={onCloseChange}
+            onActionOk={preview.length > 0 ? () => onActionOk(preview) : undefined}
+            actionDisabled={loading || saving} error={error}>
+            <div cds-layout="vertical gap:md">
+                <FileLoader status={loadError ? 'error' : 'neutral'} loading={loading}
+                    disabled={saving} onChangeFiles={load} />
+                {loadError && <p role="alert">{loadError}</p>}
+                {preview.length > 0 && <Datagrid data={preview} />}
+            </div>
+        </Modal>
+    )
+}

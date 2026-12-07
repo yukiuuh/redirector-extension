@@ -7,6 +7,8 @@ type Props = {
     children?: React.ReactNode
     size?: 'default' | 'sm' | 'lg' | 'xl'
     onActionOk?: (e: React.MouseEvent) => void
+    actionDisabled?: boolean
+    error?: string
 }
 
 export const Modal: React.FC<Props> = (props) => {
@@ -19,10 +21,11 @@ export const Modal: React.FC<Props> = (props) => {
             </CdsModalHeader>
             <CdsModalContent>
                 {props.children}
+                {props.error && <p role="alert">{props.error}</p>}
             </CdsModalContent>
             {onActionOk &&
                 <CdsModalActions>
-                    <CdsButton onClick={onActionOk}>OK</CdsButton>
+                    <CdsButton disabled={props.actionDisabled} onClick={onActionOk}>OK</CdsButton>
                 </CdsModalActions>
             }
         </CdsModal>

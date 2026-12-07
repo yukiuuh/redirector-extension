@@ -1,4 +1,4 @@
-import { ControlStatus } from "@cds/core/forms";
+import type { ControlStatus } from "@cds/core/forms";
 import { CdsFile } from "@cds/react/file";
 import { CdsControlMessage } from "@cds/react/forms";
 import React, { useRef, useState } from "react";
@@ -6,6 +6,7 @@ import React, { useRef, useState } from "react";
 type Props = {
     onChangeFiles?: (files: File[]) => void;
     loading?: boolean;
+    disabled?: boolean;
     status?: ControlStatus;
 }
 
@@ -33,6 +34,7 @@ const FileLoader: React.FC<Props> = (props) => {
             <input
                 type="file"
                 accept=".csv"
+                disabled={props.loading || props.disabled}
                 multiple={false}
                 onChange={handleChange}
                 ref={inputRef}
